@@ -1,0 +1,103 @@
+CREATE DATABASE TechStackAI;
+GO
+
+USE TechStackAI;
+GO
+
+CREATE TABLE Users (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  name NVARCHAR(100) NOT NULL,
+  email NVARCHAR(255) NOT NULL UNIQUE,
+  passwordHash NVARCHAR(255) NULL,
+  role NVARCHAR(20) NOT NULL DEFAULT 'user',
+  googleId NVARCHAR(255) NULL,
+  avatarUrl NVARCHAR(500) NULL,
+  lastLoginAt DATETIME2 NULL,
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  updatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE Subscriptions (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  name NVARCHAR(100) NOT NULL,
+  slug NVARCHAR(100) NOT NULL UNIQUE,
+  price DECIMAL(10,2) NOT NULL,
+  currency NVARCHAR(10) NOT NULL DEFAULT 'USD',
+  billingCycle NVARCHAR(20) NOT NULL DEFAULT 'monthly',
+  messageLimit INT NULL,
+  features NVARCHAR(MAX) NOT NULL,
+  isPopular BIT NOT NULL DEFAULT 0,
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+);
+
+CREATE TABLE UserSubscriptions (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  userId UNIQUEIDENTIFIER NOT NULL,
+  subscriptionId UNIQUEIDENTIFIER NOT NULL,
+  status NVARCHAR(20) NOT NULL DEFAULT 'active',
+  startsAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  endsAt DATETIME2 NULL,
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT FK_UserSubscriptions_Users FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE,
+  CONSTRAINT FK_UserSubscriptions_Subscriptions FOREIGN KEY (subscriptionId) REFERENCES Subscriptions(id)
+);
+
+CREATE TABLE Chats (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  userId UNIQUEIDENTIFIER NOT NULL,
+  title NVARCHAR(200) NOT NULL,
+  isSaved BIT NOT NULL DEFAULT 0,
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  updatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT FK_Chats_Users FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE Messages (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  chatId UNIQUEIDENTIFIER NOT NULL,
+  role NVARCHAR(20) NOT NULL,
+  content NVARCHAR(MAX) NOT NULL,
+  tokensUsed INT NULL,
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT FK_Messages_Chats FOREIGN KEY (chatId) REFERENCES Chats(id) ON DELETE CASCADE
+);
+
+CREATE TABLE Payments (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  userId UNIQUEIDENTIFIER NOT NULL,
+  amount DECIMAL(10,2) NOT NULL,
+  currency NVARCHAR(10) NOT NULL DEFAULT 'USD',
+  status NVARCHAR(20) NOT NULL DEFAULT 'pending',
+  provider NVARCHAR(50) NOT NULL DEFAULT 'razorpay',
+  providerPaymentId NVARCHAR(255) NULL,
+  providerOrderId NVARCHAR(255) NULL,
+  metadata NVARCHAR(MAX) NULL,
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  updatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT FK_Payments_Users FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE Settings (
+  id UNIQUEIDENTIFIER NOT NULL DEFAULT NEWID() PRIMARY KEY,
+  userId UNIQUEIDENTIFIER NOT NULL UNIQUE,
+  darkMode BIT NOT NULL DEFAULT 1,
+  notifications BIT NOT NULL DEFAULT 1,
+  language NVARCHAR(20) NOT NULL DEFAULT 'en',
+  privacyLevel NVARCHAR(20) NOT NULL DEFAULT 'standard',
+  securityLevel NVARCHAR(20) NOT NULL DEFAULT 'high',
+  createdAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  updatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CONSTRAINT FK_Settings_Users FOREIGN KEY (userId) REFERENCES Users(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IX_Chats_UserId_UpdatedAt ON Chats(userId, updatedAt DESC);
+CREATE INDEX IX_Messages_ChatId_CreatedAt ON Messages(chatId, createdAt ASC);
+CREATE INDEX IX_Payments_UserId_CreatedAt ON Payments(userId, createdAt DESC);
+GO
+
+INSERT INTO Subscriptions (name, slug, price, currency, billingCycle, messageLimit, features, isPopular)
+VALUES
+  ('Free', 'free', 0, 'USD', 'monthly', 20, '["20 AI messages/day","Basic AI model","Chat history"]', 0),
+  ('Premium', 'premium', 19, 'USD', 'monthly', NULL, '["Unlimited chats","Fast responses","Advanced AI model","Priority access"]', 1),
+  ('Pro', 'pro', 49, 'USD', 'monthly', NULL, '["Everything in Premium","Image understanding","Document analysis","API access"]', 0);
+GO
